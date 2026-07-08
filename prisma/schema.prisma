@@ -1,0 +1,202 @@
+// HomeNest — Prisma schema
+// Run `npx prisma migrate dev --name init` after setting DATABASE_URL to apply this.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  PENDING
+  PAID
+  FAILED
+  REFUNDED
+}
+
+model User {
+  id        String   @id @default(cuid())
+  name      String
+  email     String   @unique
+  password  String
+  role      Role     @default(ADMIN)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model Category {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  imageUrl    String?
+  order       Int       @default(0)
+  isActive    Boolean   @default(true)
+  metaTitle       String?
+  metaDescription String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  products    Product[]
+
+  @@index([isActive, order])
+}
+
+model Product {
+  id              String   @id @default(cuid())
+  name            String
+  slug            String   @unique
+  description     String
+  blurb           String?
+  price           Float
+  compareAtPrice  Float?
+  stock           Int      @default(0)
+  sku             String?  @unique
+  material        String?
+  images          String[] @default([])
+  isFeatured      Boolean  @default(false)
+  isActive        Boolean  @default(true)
+  metaTitle       String?
+  metaDescription String?
+  categoryId      String
+  category        Category    @relation(fields: [categoryId], references: [id])
+  orderItems      OrderItem[]
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  @@index([categoryId, isActive])
+  @@index([isFeatured, isActive])
+}
+
+model Banner {
+  id        String   @id @default(cuid())
+  title     String
+  subtitle  String?
+  imageUrl  String
+  linkUrl   String?
+  buttonText String?
+  order     Int      @default(0)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([isActive, order])
+}
+
+model SiteSetting {
+  id                  String  @id @default("main")
+  siteName            String  @default("HomeNest")
+  siteTagline         String  @default("Home & Living")
+  heroTitle           String  @default("A calmer home, thoughtfully arranged.")
+  heroSubtitle        String  @default("Elevated storage and organization pieces for every room.")
+  heroButtonText      String  @default("Shop All Products")
+  heroImageUrl        String?
+  storyTitle          String  @default("Made with care, kept simple.")
+  storyDescription    String  @default("Every HomeNest piece is chosen for honest materials and quiet design.")
+  storyImageUrl       String?
+  aboutContent        String?
+  contactEmail        String  @default("hello@homenest.com")
+  contactHours        String  @default("Mon - Fri, 9am - 6pm")
+  shippingReturnsText String  @default("Free shipping on all orders. 30-day returns.")
+  footerText          String  @default("Thoughtful organization for a calmer home.")
+  metaTitle           String  @default("HomeNest | Home Organization & Storage")
+  metaDescription     String  @default("Elevated storage and organization pieces for every room, from kitchen to closet.")
+  ogImageUrl          String?
+  gaId                String?
+  adsenseClientId     String?
+  adsTxtContent       String?
+  updatedAt           DateTime @updatedAt
+}
+
+model Order {
+  id              String        @id @default(cuid())
+  orderNumber     String        @unique
+  customerId      String?
+  customer        Customer?     @relation(fields: [customerId], references: [id], onDelete: SetNull)
+  customerName    String
+  customerEmail   String
+  customerPhone   String?
+  address         String
+  city            String
+  zip             String
+  country         String        @default("United States")
+  subtotal        Float
+  shipping        Float         @default(0)
+  total           Float
+  status          OrderStatus   @default(PENDING)
+  paymentMethod   String        @default("cod")
+  paymentStatus   PaymentStatus @default(PENDING)
+  notes           String?
+  items           OrderItem[]
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  @@index([status, createdAt])
+  @@index([customerId])
+}
+
+model Customer {
+  id        String    @id @default(cuid())
+  name      String
+  email     String    @unique
+  password  String
+  phone     String?
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  addresses Address[]
+  orders    Order[]
+}
+
+model Address {
+  id         String   @id @default(cuid())
+  customerId String
+  customer   Customer @relation(fields: [customerId], references: [id], onDelete: Cascade)
+  label      String   @default("Home")
+  fullName   String
+  phone      String?
+  address    String
+  city       String
+  zip        String
+  country    String   @default("United States")
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  @@index([customerId])
+}
+
+model OrderItem {
+  id          String  @id @default(cuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: SetNull)
+  productName String
+  price       Float
+  qty         Int
+  subtotal    Float
+}
+
+model ContactMessage {
+  id        String   @id @default(cuid())
+  name      String
+  email     String
+  subject   String?
+  message   String
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+}
